@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR &amp; Policy Assistant</title>
+<style>
+:root{
+  --header:#0b5c52; --header-text:#fff; --bg:#efeae2; --bot:#fff; --me:#d9fdd3;
+  --text:#111b21; --muted:#667781; --bar:#f0f2f5; --input:#fff; --accent:#00806a; --error:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --header:#202c33; --bg:#0b141a; --bot:#202c33; --me:#005c4b; --text:#e9edef;
+         --muted:#8696a0; --bar:#202c33; --input:#2a3942; --accent:#00a884; --error:#f2b8b5; }
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);
+     color:var(--text);display:flex;justify-content:center}
+.app{width:100%;max-width:760px;height:100%;display:flex;flex-direction:column;background:var(--bg)}
+header{background:var(--header);color:var(--header-text);padding:10px 14px;display:flex;align-items:center;gap:12px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--accent);display:grid;place-items:center;font-weight:700;flex:none}
+.title{flex:1;min-width:0}
+.title strong{display:block;font-size:1rem}
+.title span{font-size:.78rem;opacity:.85}
+.who{display:flex;align-items:center;gap:10px;font-size:.85rem;flex-wrap:wrap;justify-content:flex-end}
+.signout{width:auto;height:auto;border-radius:6px;padding:6px 10px;font-size:.8rem;background:transparent;
+         border:1px solid rgba(255,255,255,.55);color:inherit}
+.signout[hidden]{display:none}
+#log{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:82%;padding:8px 10px 6px;border-radius:10px;line-height:1.45;font-size:.95rem;
+     overflow-wrap:anywhere;box-shadow:0 1px 1px rgba(0,0,0,.15)}
+.me{align-self:flex-end;background:var(--me);border-top-right-radius:2px}
+.bot{align-self:flex-start;background:var(--bot);border-top-left-radius:2px}
+.msg p{margin:0 0 .5em}
+.msg p:last-child{margin-bottom:0}
+.msg ul{margin:.2em 0 .5em;padding-left:1.2em}
+.status{display:block;font-size:.78rem;color:var(--muted);font-style:italic;margin-top:4px}
+.status:empty{display:none}
+.time{display:block;text-align:right;font-size:.68rem;color:var(--muted);margin-top:2px}
+.time:empty{display:none}
+.dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:var(--muted);animation:bounce 1.2s infinite}
+.dots span:nth-child(2){animation-delay:.2s}
+.dots span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+.err{color:var(--error)}
+.ok{color:var(--accent)}
+form.composer{display:flex;align-items:flex-end;gap:8px;padding:8px 10px;background:var(--bar)}
+textarea{flex:1;resize:none;border:0;border-radius:20px;padding:10px 14px;font:inherit;line-height:1.3;
+         background:var(--input);color:var(--text);max-height:120px}
+button{border:0;border-radius:50%;width:42px;height:42px;background:var(--accent);color:#fff;font-size:1.1rem;cursor:pointer;flex:none}
+button:disabled{opacity:.55;cursor:default}
+textarea:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.login{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:16px;z-index:10}
+.login[hidden]{display:none}
+.card{width:100%;max-width:340px;background:var(--bot);border-radius:12px;padding:22px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.card h1{font-size:1.15rem;margin:0 0 4px}
+.card p{margin:0 0 6px;color:var(--muted);font-size:.85rem}
+.card label{display:block;font-size:.82rem;margin:12px 0 4px}
+.card input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--muted);font:inherit;background:var(--input);color:var(--text)}
+.card button{width:100%;height:auto;border-radius:8px;padding:10px;margin-top:16px;font:inherit;font-weight:600}
+.card .err{min-height:1.2em;margin:10px 0 0;font-size:.85rem}
+
+/* HR admin: policy manager */
+dialog{border:0;border-radius:12px;padding:0;width:min(580px,94vw);max-height:90vh;background:var(--bot);color:var(--text);
+       box-shadow:0 8px 30px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.dlg{display:flex;flex-direction:column;max-height:90vh}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid rgba(128,128,128,.3)}
+.dhead h2{margin:0;font-size:1.05rem}
+.dbody{overflow:auto;padding:6px 18px 18px}
+.dbody h3{font-size:.9rem;margin:16px 0 4px}
+.btn{width:auto;height:auto;border-radius:8px;padding:8px 14px;font:inherit;font-size:.88rem}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--muted)}
+.btn.danger{background:transparent;color:var(--error);border:1px solid var(--error)}
+.prow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.25)}
+.prow .info{min-width:0}
+.prow strong{display:block;overflow-wrap:anywhere}
+.prow small{color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}
+.empty{color:var(--muted);font-size:.88rem;padding:8px 0}
+.uform label{display:block;font-size:.82rem;margin:10px 0 4px}
+.uform input,.uform select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--muted);font:inherit;background:var(--input);color:var(--text)}
+.uform .btn{margin-top:14px}
+#upMsg{min-height:1.2em;margin:10px 0 0;font-size:.85rem}
+@media (prefers-reduced-motion: reduce){.dots span{animation:none;opacity:.7}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="avatar" aria-hidden="true">HR</div>
+    <div class="title"><strong>HR &amp; Policy Assistant</strong><span>Answers from company policy documents</span></div>
+    <div class="who">
+      <button id="policiesBtn" class="signout" type="button" hidden>Policies</button>
+      <span id="me"></span>
+      <button id="logout" class="signout" type="button">Sign out</button>
+    </div>
+  </header>
+  <main id="log" aria-live="polite" aria-label="Conversation"></main>
+  <form id="form" class="composer">
+    <textarea id="input" rows="1" placeholder="Ask about leave, PTO, benefits or policies" aria-label="Message"></textarea>
+    <button id="send" type="submit" aria-label="Send message">&#10148;</button>
+  </form>
+</div>
+
+<div id="login" class="login" hidden>
+  <form id="loginForm" class="card">
+    <h1>Sign in</h1>
+    <p>Use your employee ID and password.</p>
+    <label for="empId">Employee ID</label>
+    <input id="empId" autocomplete="username" required>
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <p id="loginErr" class="err" role="alert"></p>
+    <button type="submit">Sign in</button>
+  </form>
+</div>
+
+<dialog id="policiesDlg" aria-labelledby="dlgTitle">
+  <div class="dlg">
+    <div class="dhead">
+      <h2 id="dlgTitle">Policy documents</h2>
+      <button id="dlgClose" class="btn ghost" type="button">Close</button>
+    </div>
+    <div class="dbody">
+      <h3>Indexed policies</h3>
+      <div id="policyList"></div>
+
+      <h3>Add or replace a policy</h3>
+      <form id="uploadForm" class="uform">
+        <label for="upReplace">Replace an existing policy (optional)</label>
+        <select id="upReplace"><option value="">New policy</option></select>
+        <label for="upFile">File (PDF, Word, Markdown or text, up to 15 MB)</label>
+        <input id="upFile" type="file" accept=".pdf,.docx,.md,.txt" required>
+        <label for="upTitle">Title</label>
+        <input id="upTitle" required maxlength="120">
+        <label for="upType">Type</label>
+        <select id="upType">
+          <option value="handbook">Handbook</option>
+          <option value="insurance">Insurance</option>
+          <option value="compliance_memo">Compliance memo</option>
+        </select>
+        <label for="upDate">Effective date</label>
+        <input id="upDate" type="date" required>
+        <button id="upBtn" class="btn" type="submit">Upload</button>
+        <p id="upMsg" role="status"></p>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const log = $("#log"), input = $("#input"), sendBtn = $("#send"), form = $("#form");
+const loginBox = $("#login"), loginForm = $("#loginForm"), loginErr = $("#loginErr");
+const meLabel = $("#me"), logoutBtn = $("#logout"), policiesBtn = $("#policiesBtn");
+const dlg = $("#policiesDlg"), policyList = $("#policyList"), uploadForm = $("#uploadForm");
+const upReplace = $("#upReplace"), upFile = $("#upFile"), upTitle = $("#upTitle");
+const upType = $("#upType"), upDate = $("#upDate"), upBtn = $("#upBtn"), upMsg = $("#upMsg");
+let me = null, busy = false, policies = [];
+
+const TYPE_LABEL = { handbook: "Handbook", insurance: "Insurance", compliance_memo: "Compliance memo" };
+const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const today = () => new Date().toLocaleDateString("en-CA");          // YYYY-MM-DD in local time
+const scrollDown = () => { log.scrollTop = log.scrollHeight; };
+
+// Minimal, safe markdown: escapes HTML first, then supports **bold** and "- " bullets.
+const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+function md(text) {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  let html = "", inList = false;
+  for (const line of esc.split("\n")) {
+    const m = line.match(/^\s*[-*\u2022]\s+(.*)$/);
+    if (m) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${inline(m[1])}</li>`;
+    } else {
+      if (inList) { html += "</ul>"; inList = false; }
+      if (line.trim()) html += `<p>${inline(line)}</p>`;
+    }
+  }
+  return inList ? html + "</ul>" : html;
+}
+
+function addMsg(role) {
+  const el = document.createElement("div");
+  el.className = "msg " + (role === "user" ? "me" : "bot");
+  el.innerHTML = '<div class="body"></div><span class="status"></span><span class="time"></span>';
+  log.append(el);
+  scrollDown();
+  return el;
+}
+const setBody = (el, text) => { el.querySelector(".body").innerHTML = md(text); scrollDown(); };
+const setStatus = (el, text) => { el.querySelector(".status").textContent = text; };
+
+// ---- session handling: the server decides who you are from a signed cookie ----
+function showLogin(message = "") {
+  me = null;
+  if (dlg.open) dlg.close();
+  policiesBtn.hidden = true;
+  log.innerHTML = "";
+  input.value = "";
+  meLabel.textContent = "";
+  loginForm.reset();
+  loginErr.textContent = message;
+  loginBox.hidden = false;
+  $("#empId").focus();
+}
+
+async function api(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (!(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { ...options, headers });
+  if (res.status === 401 && path !== "/login") {
+    showLogin("Your session ended. Please sign in again.");
+    throw new Error("unauthorized");
+  }
+  return res;
+}
+
+function enter(user) {
+  me = user;
+  meLabel.textContent = user.name;
+  policiesBtn.hidden = user.role !== "hr_admin";      // convenience only: the server enforces admin rights
+  loginBox.hidden = true;
+  loadHistory();
+  input.focus();
+}
+
+async function start() {
+  try {
+    const res = await fetch("/me");
+    if (!res.ok) return showLogin();
+    enter(await res.json());
+  } catch {
+    showLogin("Could not reach the server.");
+  }
+}
+
+loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  loginErr.textContent = "";
+  const btn = loginForm.querySelector("button");
+  btn.disabled = true;
+  try {
+    const res = await api("/login", {
+      method: "POST",
+      body: JSON.stringify({ employee_id: $("#empId").value.trim(), password: $("#pw").value }),
+    });
+    if (res.status === 401) loginErr.textContent = "Employee ID or password is incorrect.";
+    else if (!res.ok) loginErr.textContent = "Sign in failed. Try again.";
+    else enter(await res.json());
+  } catch {
+    loginErr.textContent = "Could not reach the server.";
+  }
+  $("#pw").value = "";
+  btn.disabled = false;
+});
+
+logoutBtn.addEventListener("click", async () => {
+  try { await api("/logout", { method: "POST" }); } catch { /* already signed out */ }
+  showLogin();
+});
+
+// ---- chat ----
+function greet() {
+  setBody(addMsg("bot"), `Hi ${me.name}, ask me about leave, PTO, benefits or company policies.`);
+}
+
+async function loadHistory() {
+  log.innerHTML = "";
+  greet();
+  try {
+    const res = await api("/history");
+    if (!res.ok) throw new Error();
+    for (const m of await res.json()) setBody(addMsg(m.role), String(m.content));
+  } catch (err) {
+    if (err.message === "unauthorized") return;
+    const el = addMsg("bot");
+    el.querySelector(".body").innerHTML = '<p class="err">Could not load earlier messages. Check that the server is running.</p>';
+  }
+}
+
+function handleEvent(evt, el, state) {
+  if (evt.type === "status") {
+    setStatus(el, evt.text);
+  } else if (evt.type === "token") {
+    state.text += evt.text;
+    setBody(el, state.text);
+  } else if (evt.type === "error") {
+    state.failed = true;
+    el.querySelector(".body").innerHTML = `<p class="err">${md(evt.text).replace(/<\/?p>/g, "")}</p>`;
+    setStatus(el, "");
+  } else if (evt.type === "done") {
+    setStatus(el, "");
+    el.querySelector(".time").textContent = clock();
+  }
+}
+
+async function sendMessage(text) {
+  const mine = addMsg("user");
+  setBody(mine, text);
+  mine.querySelector(".time").textContent = clock();
+
+  const bot = addMsg("bot");
+  bot.querySelector(".body").innerHTML = '<span class="dots" aria-label="Typing"><span></span><span></span><span></span></span>';
+  const state = { text: "", failed: false };
+
+  try {
+    const res = await api("/chat/stream", { method: "POST", body: JSON.stringify({ message: text }) });
+    if (!res.ok || !res.body) throw new Error(`Server error (${res.status}).`);
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let end;
+      while ((end = buffer.indexOf("\n\n")) >= 0) {
+        const frame = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        const line = frame.split("\n").find((l) => /^data\s*:/.test(l));
+        if (line) handleEvent(JSON.parse(line.replace(/^data\s*:\s?/, "")), bot, state);
+      }
+    }
+    if (!state.text && !state.failed) handleEvent({ type: "error", text: "No answer came back. Try asking again." }, bot, state);
+  } catch (err) {
+    if (err.message === "unauthorized") return;
+    handleEvent({ type: "error", text: err.message || "Connection lost. Try again." }, bot, state);
+  }
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text || busy || !me) return;
+  busy = true;
+  sendBtn.disabled = logoutBtn.disabled = true;
+  input.value = ""; input.style.height = "auto";
+  await sendMessage(text);
+  busy = false;
+  sendBtn.disabled = logoutBtn.disabled = false;
+  if (me) input.focus();
+});
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+});
+input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = input.scrollHeight + "px"; });
+
+// ---- HR admin: policy manager ----
+async function errorText(res) {
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") return body.detail;
+    if (Array.isArray(body.detail)) return body.detail.map((d) => d.msg).join("; ");
+  } catch { /* not JSON */ }
+  return `Request failed (${res.status}).`;
+}
+
+function setUpMsg(text, kind = "") {
+  upMsg.textContent = text;
+  upMsg.className = kind;
+}
+
+function renderPolicies() {
+  policyList.replaceChildren();
+  if (!policies.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = "No policies are indexed yet.";
+    policyList.append(p);
+  }
+  for (const d of policies) {
+    const row = document.createElement("div");
+    row.className = "prow";
+    const info = document.createElement("div");
+    info.className = "info";
+    const name = document.createElement("strong");
+    name.textContent = d.title;
+    const meta = document.createElement("small");
+    meta.textContent = `${TYPE_LABEL[d.doc_type] || d.doc_type} \u00b7 effective ${d.effective_date} \u00b7 ${d.chunks} chunk${d.chunks === 1 ? "" : "s"} \u00b7 ID ${d.doc_id}`;
+    info.append(name, meta);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "btn danger";
+    del.textContent = "Delete";
+    del.addEventListener("click", () => deletePolicy(d));
+    row.append(info, del);
+    policyList.append(row);
+  }
+  // keep the "replace" dropdown in sync with what is indexed
+  const keep = upReplace.value;
+  upReplace.replaceChildren(new Option("New policy", ""));
+  for (const d of policies) upReplace.add(new Option(d.title, d.doc_id));
+  upReplace.value = policies.some((d) => d.doc_id === keep) ? keep : "";
+}
+
+async function loadPolicies() {
+  try {
+    const res = await api("/admin/policies");
+    if (!res.ok) throw new Error(await errorText(res));
+    policies = await res.json();
+    renderPolicies();
+  } catch (err) {
+    if (err.message === "unauthorized") return;
+    setUpMsg(err.message || "Could not load policies.", "err");
+  }
+}
+
+async function deletePolicy(d) {
+  if (!confirm(`Delete "${d.title}"? The assistant will stop answering from it.`)) return;
+  try {
+    const res = await api(`/admin/policies/${encodeURIComponent(d.doc_id)}`, { method: "DELETE" });
+    if (!res.ok) throw new Error(await errorText(res));
+    setUpMsg(`Deleted "${d.title}".`, "ok");
+    await loadPolicies();
+  } catch (err) {
+    if (err.message !== "unauthorized") setUpMsg(err.message, "err");
+  }
+}
+
+policiesBtn.addEventListener("click", () => {
+  setUpMsg("");
+  upDate.value = today();
+  dlg.showModal();
+  loadPolicies();
+});
+$("#dlgClose").addEventListener("click", () => dlg.close());
+
+upReplace.addEventListener("change", () => {
+  const d = policies.find((p) => p.doc_id === upReplace.value);
+  if (d) { upTitle.value = d.title; upType.value = d.doc_type; }
+});
+
+uploadForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!upFile.files.length) return;
+  const fd = new FormData();
+  fd.append("file", upFile.files[0]);
+  fd.append("title", upTitle.value.trim());
+  fd.append("doc_type", upType.value);
+  fd.append("effective_date", upDate.value);
+  if (upReplace.value) fd.append("doc_id", upReplace.value);
+
+  upBtn.disabled = true;
+  setUpMsg("Uploading and indexing\u2026");
+  try {
+    const res = await api("/admin/policies", { method: "POST", body: fd });
+    if (!res.ok) throw new Error(await errorText(res));
+    const out = await res.json();
+    setUpMsg(`Indexed "${out.title}" (${out.chunks} chunk${out.chunks === 1 ? "" : "s"}).`, "ok");
+    uploadForm.reset();
+    upDate.value = today();
+    await loadPolicies();
+  } catch (err) {
+    if (err.message !== "unauthorized") setUpMsg(err.message || "Upload failed.", "err");
+  }
+  upBtn.disabled = false;
+});
+
+start();
+</script>
+</body>
+</html>

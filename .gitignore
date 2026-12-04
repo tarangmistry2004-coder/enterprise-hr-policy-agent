@@ -1,0 +1,18 @@
+@"
+# secrets and local data
+.env
+*.db
+chroma_db/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# editor and OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+"@ | Set-Content .gitignore -Encoding ascii
